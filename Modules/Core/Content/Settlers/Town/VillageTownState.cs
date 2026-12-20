@@ -698,6 +698,7 @@ public sealed class VillageTownState
         }
 
         ulong stateTs = LastSimulatedUtc > 0 ? (ulong)LastSimulatedUtc : serverNowSeconds;
+        var disenchantCell = Operations.VillageDisenchantingService.CurrentItemCell(DisenchantQueue, DisenchantItems);
         return new InstanceVillage.VillageStateSnapshot(
             Resources: [.. Resources],
             ProductionProgress: [.. ProductionProgress],
@@ -707,8 +708,8 @@ public sealed class VillageTownState
             ShipTimers: shipTimers,
             MapDevices: mapStates,
             DisenchantTimer: Operations.VillageDisenchantingService.BuildDisenchantTimer(DisenchantQueue),
-            NibbleLo: NibbleLo,
-            NibbleHi: NibbleHi,
+            NibbleLo: disenchantCell.X,
+            NibbleHi: disenchantCell.Y,
             StateTimestamp: stateTs,
             ShipKidnapSlot1Based: shipKidnapSlot,
             ShipKidnapFlag: shipKidnapFlag,

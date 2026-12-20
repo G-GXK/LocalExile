@@ -250,6 +250,7 @@ Part of [Status](../Status.md); what to build next in this area is in
   Johan's tutorial reward offers then set the final flags. The first produced bar is latched in the village save even
   if it is exported before catch-up; only actual reward placement sets 617 (stale page rows are cleared uncredited),
   and the claim and disenchant milestones commit before inventory presentation sends.
+  Atlas Runners show the running map's timer; reward icons follow their device; Rog's item and total timers agree.
   Production finishes input boundaries, preserves unprocessed time across saves, and suppresses unchanged snapshots.
   Worker, farm and treasury commands settle older production in bounded batches before applying their changes.
   Ctrl+click moves items into and out of Rog's disenchanting (`0x0109`) and the map devices (`0x010a`); `VillageRules`
