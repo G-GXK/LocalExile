@@ -450,14 +450,22 @@ public sealed class MapOreEncounter
                     _ => MapOreTables.MakeStates(MapOreTables.CrimsonIronStates,
                         ("activated", 0), ("in_progress", 0), ("ore_empty", 0), ("interactable", 1), ("growths_alive", 1)),
                 };
-                var q = new QuestObject(node.X, node.Y, MapOreTables.CrimsonIronComponents, node.Rotation, height) { StateMachine = sm };
+                var q = new QuestObject(node.X, node.Y, MapOreTables.CrimsonIronComponents, node.Rotation, height)
+                {
+                    StateMachine = sm,
+                    InteractionFlags = node.Stage == NodeStage.Ready ? (byte)1 : (byte)0,
+                };
                 await CreateSharedObject(player, node.PrimaryId, MapOreTables.CrimsonIronObject, q.Blob(), $"Settlers Crimson Iron #{node.Index + 1}");
                 break;
             }
             case MapOreSlotKind.Orichalcum:
             {
                 var sm = OrichalcumState(node);
-                var q = new QuestObject(node.X, node.Y, MapOreTables.DemonCopperComponents, node.Rotation, height) { StateMachine = sm };
+                var q = new QuestObject(node.X, node.Y, MapOreTables.DemonCopperComponents, node.Rotation, height)
+                {
+                    StateMachine = sm,
+                    InteractionFlags = node.Stage == NodeStage.Ready ? (byte)1 : (byte)0,
+                };
                 await CreateSharedObject(player, node.PrimaryId, MapOreTables.DemonCopperObject, q.Blob(), $"Settlers Orichalcum #{node.Index + 1}");
 
                 var altarCell = layout.Near((node.X + 7, node.Y));
@@ -493,7 +501,11 @@ public sealed class MapOreEncounter
                     _ => MapOreTables.MakeStates(MapOreTables.PetrifiedWoodStates,
                         ("activated", 0), ("in_progress", 0), ("ore_empty", 0), ("am_dead", 0)),
                 };
-                var q = new QuestObject(node.X, node.Y, MapOreTables.PetrifiedWoodComponents, node.Rotation, height, Blocked: false) { StateMachine = sm };
+                var q = new QuestObject(node.X, node.Y, MapOreTables.PetrifiedWoodComponents, node.Rotation, height, Blocked: false)
+                {
+                    StateMachine = sm,
+                    InteractionFlags = node.Stage == NodeStage.Ready ? (byte)1 : (byte)0,
+                };
                 await CreateSharedObject(player, node.PrimaryId, MapOreTables.PetrifiedWoodObject, q.Blob(), $"Settlers Petrified Amber #{node.Index + 1}");
                 break;
             }
@@ -502,7 +514,11 @@ public sealed class MapOreEncounter
                 bool claimed = node.Stage is NodeStage.Claimed or NodeStage.Failed;
                 var sm = MapOreTables.MakeStates(MapOreTables.BismuthStates,
                     ("activated", claimed ? 1 : 0), ("in_progress", 0), ("ore_empty", 0), ("effect_off", claimed ? 1 : 0));
-                var q = new QuestObject(node.X, node.Y, MapOreTables.BismuthComponents, node.Rotation, height) { StateMachine = sm };
+                var q = new QuestObject(node.X, node.Y, MapOreTables.BismuthComponents, node.Rotation, height)
+                {
+                    StateMachine = sm,
+                    InteractionFlags = node.Stage == NodeStage.Ready ? (byte)1 : (byte)0,
+                };
                 await CreateSharedObject(player, node.PrimaryId, MapOreTables.BismuthObject, q.Blob(), $"Settlers Bismuth #{node.Index + 1}");
                 break;
             }
@@ -519,7 +535,11 @@ public sealed class MapOreEncounter
                     _ => MapOreTables.MakeStates(MapOreTables.VerisiumStates,
                         ("activated", 0), ("in_progress", 0), ("ore_empty", 0), ("encounter", 0), ("begun_channelling", 0), ("channelling", 0), ("in_zone", 0)),
                 };
-                var q = new QuestObject(node.X, node.Y, MapOreTables.VerisiumComponents, node.Rotation, height) { StateMachine = sm };
+                var q = new QuestObject(node.X, node.Y, MapOreTables.VerisiumComponents, node.Rotation, height)
+                {
+                    StateMachine = sm,
+                    InteractionFlags = node.Stage == NodeStage.Ready ? (byte)1 : (byte)0,
+                };
                 await CreateSharedObject(player, node.PrimaryId, MapOreTables.VerisiumObject, q.Blob(), $"Settlers Verisium #{node.Index + 1}");
                 break;
             }
@@ -534,7 +554,11 @@ public sealed class MapOreEncounter
                     _ => MapOreTables.MakeStates(MapOreTables.HourglassStates,
                         ("activated", 0), ("in_progress", 0), ("ore_empty", 0), ("encounter", 0), ("type", 1), ("lights", 0)),
                 };
-                var q = new QuestObject(node.X, node.Y, MapOreTables.HourglassComponents, node.Rotation, height) { StateMachine = sm };
+                var q = new QuestObject(node.X, node.Y, MapOreTables.HourglassComponents, node.Rotation, height)
+                {
+                    StateMachine = sm,
+                    InteractionFlags = node.Stage == NodeStage.Ready ? (byte)1 : (byte)0,
+                };
                 await CreateSharedObject(player, node.PrimaryId, MapOreTables.HourglassObject, q.Blob(), $"Settlers Dust Hourglass #{node.Index + 1}");
 
                 var altarCell = layout.Near((node.X + 4, node.Y));
@@ -544,7 +568,12 @@ public sealed class MapOreEncounter
                     NodeStage.Claimed or NodeStage.Failed => MapOreTables.MakeStates(MapOreTables.AltarStates, ("encounter", 1), ("type", 1), ("claimed", 1)),
                     _ => MapOreTables.MakeStates(MapOreTables.AltarStates, ("encounter", 0), ("type", 1), ("claimed", 0)),
                 };
-                var aq = new QuestObject(altarCell.X, altarCell.Y, MapOreTables.HourglassAltarComponents, node.Rotation, layout.GroundHeight(altarCell.X, altarCell.Y)) { StateMachine = asm };
+                var aq = new QuestObject(altarCell.X, altarCell.Y, MapOreTables.HourglassAltarComponents, node.Rotation,
+                    layout.GroundHeight(altarCell.X, altarCell.Y))
+                {
+                    StateMachine = asm,
+                    InteractionFlags = node.Stage == NodeStage.Ready ? (byte)1 : (byte)0,
+                };
                 await CreateSharedObject(player, node.AltarId, MapOreTables.HourglassAltarObject, aq.Blob(), $"Settlers Hourglass Altar #{node.Index + 1}");
                 break;
             }
@@ -703,6 +732,7 @@ public sealed class MapOreEncounter
         var sm = MapOreTables.MakeStates(MapOreTables.CrimsonIronStates,
             ("activated", 0), ("in_progress", 1), ("ore_empty", 0), ("interactable", 0), ("growths_alive", 1));
         await UpdateStateMachine(player, node.PrimaryId, MapOreTables.OreNodeSmIndex, sm);
+        await ClearInteraction(player, node.PrimaryId);
 
         int podCount = 3 + state.Stats.CrimsonAdditionalPods;
         node.TotalWaves = 2;
@@ -740,7 +770,7 @@ public sealed class MapOreEncounter
             ("activated", 1), ("in_progress", 0), ("ore_empty", 1), ("encounter", 1), ("type", node.Variant), ("lights", 2)),
     };
 
-    static Task ClearCopperInteraction(Player player, uint id) =>
+    static Task ClearInteraction(Player player, uint id) =>
         Shared(player, member => SendWorldRecord(member, id,
             InstanceEntities.ComponentUpdate(id, MapOreTables.CopperInteractionIndex, [0]), null));
 
@@ -806,12 +836,13 @@ public sealed class MapOreEncounter
         node.NextWaveAt = state.Now + 5.5;
 
         await UpdateStateMachine(player, node.PrimaryId, MapOreTables.OreNodeSmIndex, OrichalcumState(node));
+        await ClearInteraction(player, node.PrimaryId);
 
         var asm = MapOreTables.MakeStates(MapOreTables.AltarStates,
             ("encounter", 1), ("type", node.Variant), ("claimed", 0));
         await UpdateStateMachine(player, node.AltarId, MapOreTables.AltarSmIndex, asm);
 
-        await ClearCopperInteraction(player, node.AltarId);
+        await ClearInteraction(player, node.AltarId);
 
         // Grant Orichalcum elemental buff (K'Tash's Anger / Beidat's Wrath) scaled by Orichalcum Infusion.
         double duration = BaseOrichalcumBuffSeconds * Math.Max(0.25, (100.0 + state.Stats.OrichalcumBuffDurationPlusPct) / 100.0);
@@ -856,6 +887,7 @@ public sealed class MapOreEncounter
         var sm = MapOreTables.MakeStates(MapOreTables.PetrifiedWoodStates,
             ("activated", 2), ("in_progress", 1), ("ore_empty", 0), ("am_dead", 0));
         await UpdateStateMachine(player, node.PrimaryId, MapOreTables.OreNodeSmIndex, sm);
+        await ClearInteraction(player, node.PrimaryId);
 
         // Tree defense health scaled to area level (friendly target).
         node.TreeMaxLife = Math.Max(500, state.AreaLevel * 85);
@@ -889,6 +921,7 @@ public sealed class MapOreEncounter
         var sm = MapOreTables.MakeStates(MapOreTables.BismuthStates,
             ("activated", 1), ("in_progress", 0), ("ore_empty", 0), ("effect_off", 1));
         await UpdateStateMachine(player, node.PrimaryId, MapOreTables.OreNodeSmIndex, sm);
+        await ClearInteraction(player, node.PrimaryId);
 
         // Empower alive Magic and Rare monsters across the map with Bismuth elemental energy.
         state.BismuthActive = true;
@@ -992,6 +1025,7 @@ public sealed class MapOreEncounter
             ("activated", 0), ("in_progress", 1), ("ore_empty", 0), ("encounter", 1),
             ("begun_channelling", 1), ("channelling", 0), ("in_zone", 0));
         await UpdateStateMachine(player, node.PrimaryId, MapOreTables.OreNodeSmIndex, sm);
+        await ClearInteraction(player, node.PrimaryId);
 
         // Spawn Verisium guardians scaled by channel intensity (0.1..1.3+).
         var rng = new Random(unchecked(state.Seed ^ (node.Index * 7919) ^ 0x505));
@@ -1028,10 +1062,12 @@ public sealed class MapOreEncounter
         var nsm = MapOreTables.MakeStates(MapOreTables.HourglassStates,
             ("activated", 2), ("in_progress", 1), ("ore_empty", 0), ("encounter", 1), ("type", 1), ("lights", 1));
         await UpdateStateMachine(player, node.PrimaryId, MapOreTables.OreNodeSmIndex, nsm);
+        await ClearInteraction(player, node.PrimaryId);
 
         var asm = MapOreTables.MakeStates(MapOreTables.AltarStates,
             ("encounter", 1), ("type", 1), ("claimed", 0));
         await UpdateStateMachine(player, node.AltarId, MapOreTables.AltarSmIndex, asm);
+        await ClearInteraction(player, node.AltarId);
 
         var rng = new Random(unchecked(state.Seed ^ (node.Index * 7919) ^ 0x606));
         for (int s = 0; s < 3; s++)
@@ -1406,7 +1442,7 @@ public sealed class MapOreEncounter
                 node.MinerId = player.Instance.World.TakeObjectId();
                 node.MinerCrateId = player.Instance.World.TakeObjectId();
                 await CreateMiningIntro(player, node);
-                await ClearCopperInteraction(player, node.PrimaryId);
+                await ClearInteraction(player, node.PrimaryId);
                 var claimedNodeSm = OrichalcumState(node);
                 var claimedAltarSm = MapOreTables.MakeStates(MapOreTables.AltarStates,
                     ("encounter", 1), ("type", node.Variant), ("claimed", 1));
