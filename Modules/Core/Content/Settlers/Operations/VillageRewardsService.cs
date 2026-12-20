@@ -40,6 +40,8 @@ public sealed class VillageRewardsService(IOperationsHost host)
     }
 
     sealed record RewardEntry(VillageStore.RewardItemRow Row, uint PageInventoryId, InventoryItem InvItem);
+    enum ClaimOutcome { Refused, Granted, Stale }
+    sealed record AvailableClaims(List<RewardEntry> Entries, int Granted);
 
     static bool CanAct(Player player) => player.PlayerLife > 0 && !player.Closed && !player.LeavingArea;
 
@@ -197,7 +199,7 @@ public sealed class VillageRewardsService(IOperationsHost host)
             : new[] { PlayerInventories.MainInventory };
 
         IReadOnlyDictionary<byte, PlayerInventories.Stacking>? stacked = null;
-        bool remove = ClaimOne(player, session, entry, () =>
+        var claim = ClaimOne(player, session, entry, () =>
         {
             var preview = items.StackAcross(targetRows, entry.InvItem.Item, ShapeOf, preview: true);
             if (preview.Values.Min(s => s.Left) > 0) return false;
@@ -205,11 +207,15 @@ public sealed class VillageRewardsService(IOperationsHost host)
             return true;
         });
 
-        if (stacked is null)
+        if (claim == ClaimOutcome.Stale)
         {
-            if (remove) await NotifyClaimedEntriesAsync(player, session, [entry]);
+            await NotifyClaimedEntriesAsync(player, session, [entry]);
             return true;
         }
+        if (claim != ClaimOutcome.Granted || stacked is null) return true;
+        // Persist the milestone before presenting inventory or page changes: a lost send cannot lose flag 617.
+        if (session.SourceKind == SourceShipping)
+            await KaruiShoresIntro.OnShippingRewardsClaimedAsync(player);
 
         foreach (var (row, st) in stacked)
         {
@@ -270,28 +276,36 @@ public sealed class VillageRewardsService(IOperationsHost host)
         if (row == PlayerInventories.Cursor)
         {
             InventoryItem? added = null;
-            bool remove = ClaimOne(player, session, entry, () =>
+            var claim = ClaimOne(player, session, entry, () =>
             {
                 if (items.Items(PlayerInventories.Cursor).Count > 0) return false;
                 added = items.Add(PlayerInventories.Cursor, 0, 0, rewardItem);
                 return true;
             });
+            if (claim == ClaimOutcome.Stale)
+            {
+                await NotifyClaimedEntriesAsync(player, session, [entry]);
+                return true;
+            }
+            if (claim != ClaimOutcome.Granted) return true;
+            if (session.SourceKind == SourceShipping)
+                await KaruiShoresIntro.OnShippingRewardsClaimedAsync(player);
             if (added is not null)
                 await Send(player, InstanceItems.InventoryChange(PlayerInventories.InventoryId(PlayerInventories.Cursor),
                     items.NextRevision(PlayerInventories.Cursor), [], [added]), "0x00bf village reward to cursor");
-            if (remove) await NotifyClaimedEntriesAsync(player, session, [entry]);
+            await NotifyClaimedEntriesAsync(player, session, [entry]);
             return true;
         }
 
         PlayerInventories.Placement? placement = null;
-        bool removeFromPage;
+        ClaimOutcome placementClaim;
         if (ItemModStats.EquipmentRows.Contains(row))
         {
             using (ProjectileMutation(player, advance: false, phase: "village reward equipment"))
             using (new PlayerStatScope(player, fresh: true))
             {
                 var sourcesBefore = CaptureGemSourceRowsLocked(player);
-                removeFromPage = ClaimOne(player, session, entry, () =>
+                placementClaim = ClaimOne(player, session, entry, () =>
                 {
                     if (checkPlacement && preview is null) return false;
                     placement = items.PlaceIncoming(row, (int)cmd.X, (int)cmd.Y, rewardItem, ShapeOf, out _, expandedAllowed, allowDisplace);
@@ -307,18 +321,21 @@ public sealed class VillageRewardsService(IOperationsHost host)
         }
         else
         {
-            removeFromPage = ClaimOne(player, session, entry, () =>
+            placementClaim = ClaimOne(player, session, entry, () =>
             {
                 if (checkPlacement && preview is null) return false;
                 placement = items.PlaceIncoming(row, (int)cmd.X, (int)cmd.Y, rewardItem, ShapeOf, out _, expandedAllowed, allowDisplace);
                 return placement is not null;
             });
         }
-        if (placement is null)
+        if (placementClaim == ClaimOutcome.Stale)
         {
-            if (removeFromPage) await NotifyClaimedEntriesAsync(player, session, [entry]);
+            await NotifyClaimedEntriesAsync(player, session, [entry]);
             return true;
         }
+        if (placementClaim != ClaimOutcome.Granted || placement is null) return true;
+        if (session.SourceKind == SourceShipping)
+            await KaruiShoresIntro.OnShippingRewardsClaimedAsync(player);
 
         uint[] removedIds = placement.Merged ? [placement.Placed.Id]
             : placement.Displaced is { } old ? [old.Id] : [];
@@ -374,16 +391,19 @@ public sealed class VillageRewardsService(IOperationsHost host)
         }
 
         (InventoryItem Host, InventoryItem? Displaced)? result = null;
-        bool remove = ClaimOne(player, session, entry, () =>
+        var claim = ClaimOne(player, session, entry, () =>
         {
             result = items.SocketItem(targetRow, cmd.TargetItemId, (int)cmd.SocketIndex, rewardItem, ShapeOf, items.NewItemId, out _);
             return result is not null;
         });
-        if (result is not var (updatedHost, displacedGem))
+        if (claim == ClaimOutcome.Stale)
         {
-            if (remove) await NotifyClaimedEntriesAsync(player, session, [entry]);
+            await NotifyClaimedEntriesAsync(player, session, [entry]);
             return true;
         }
+        if (claim != ClaimOutcome.Granted || result is not var (updatedHost, displacedGem)) return true;
+        if (session.SourceKind == SourceShipping)
+            await KaruiShoresIntro.OnShippingRewardsClaimedAsync(player);
 
         if (displacedGem is not null)
             await Send(player, InstanceItems.InventoryChange(PlayerInventories.InventoryId(PlayerInventories.Cursor),
@@ -430,7 +450,7 @@ public sealed class VillageRewardsService(IOperationsHost host)
         // Track pre-existing item IDs per row so newly created stacks merged within this batch are never sent in removedIds.
         var preExistingByRow = targetRows.ToDictionary(r => r, r => items.Items(r).Select(i => i.Id).ToHashSet());
 
-        var removedEntries = ClaimAvailable(player, session, candidates, entry =>
+        var claimed = ClaimAvailable(player, session, candidates, entry =>
         {
             var preview = items.StackAcross(targetRows, entry.InvItem.Item, ShapeOf, preview: true);
             if (preview.Values.Min(s => s.Left) > 0) return false;
@@ -446,6 +466,8 @@ public sealed class VillageRewardsService(IOperationsHost host)
             return true;
         });
 
+        if (claimed.Granted > 0 && session.SourceKind == SourceShipping)
+            await KaruiShoresIntro.OnShippingRewardsClaimedAsync(player);
         foreach (var (row, added) in addedByRow)
         {
             var latestAdded = new Dictionary<uint, InventoryItem>();
@@ -459,7 +481,7 @@ public sealed class VillageRewardsService(IOperationsHost host)
                 $"0x00bf village take-all rewards ({taken} items) -> row {row}");
         }
 
-        if (removedEntries.Count > 0) await NotifyClaimedEntriesAsync(player, session, removedEntries);
+        if (claimed.Entries.Count > 0) await NotifyClaimedEntriesAsync(player, session, claimed.Entries);
         return true;
     }
 
@@ -488,7 +510,7 @@ public sealed class VillageRewardsService(IOperationsHost host)
             RestoreEntries(session, all);
             throw;
         }
-        await NotifyClaimedEntriesAsync(player, session, all, claimed: false);
+        await NotifyClaimedEntriesAsync(player, session, all);
         return true;
     }
 
@@ -542,24 +564,29 @@ public sealed class VillageRewardsService(IOperationsHost host)
         }
     }
 
-    bool ClaimOne(Player player, OpenRewardSession session, RewardEntry entry, Func<bool> tryPlace)
+    ClaimOutcome ClaimOne(Player player, OpenRewardSession session, RewardEntry entry, Func<bool> tryPlace)
     {
-        bool refused = false;
+        var outcome = ClaimOutcome.Refused;
         try
         {
             host.MutateRewardItems(session.Account, session.League, rows =>
             {
                 int index = 0;
                 while (index < rows.Count && rows[index] != entry.Row) index++;
-                if (index == rows.Count) return null; // Another session already removed it.
+                if (index == rows.Count)
+                {
+                    outcome = ClaimOutcome.Stale;
+                    return null; // Another session already removed it. Drop it from this page without crediting a grant.
+                }
                 if (!tryPlace())
                 {
-                    refused = true;
+                    outcome = ClaimOutcome.Refused;
                     return null;
                 }
                 Saves.FlushSession(CharacterName(player), player.Character.Account, player.Character.League);
                 var remaining = rows.ToList();
                 remaining.RemoveAt(index);
+                outcome = ClaimOutcome.Granted;
                 return remaining;
             });
         }
@@ -568,15 +595,16 @@ public sealed class VillageRewardsService(IOperationsHost host)
             RestoreEntry(session, entry);
             throw;
         }
-        if (refused) RestoreEntry(session, entry);
-        return !refused;
+        if (outcome == ClaimOutcome.Refused) RestoreEntry(session, entry);
+        return outcome;
     }
 
-    List<RewardEntry> ClaimAvailable(Player player, OpenRewardSession session,
+    AvailableClaims ClaimAvailable(Player player, OpenRewardSession session,
         IReadOnlyList<RewardEntry> candidates, Func<RewardEntry, bool> tryPlace)
     {
         var removed = new List<RewardEntry>(candidates.Count);
         var left = new List<RewardEntry>();
+        int granted = 0;
         try
         {
             host.MutateRewardItems(session.Account, session.League, rows =>
@@ -592,6 +620,7 @@ public sealed class VillageRewardsService(IOperationsHost host)
                             continue;
                         }
                         remaining.Remove(entry.Row);
+                        granted++;
                     }
                     // The item was granted here or previously taken by another session. Remove it from this client's page.
                     removed.Add(entry);
@@ -608,11 +637,10 @@ public sealed class VillageRewardsService(IOperationsHost host)
             throw;
         }
         if (left.Count > 0) RestoreEntries(session, left);
-        return removed;
+        return new AvailableClaims(removed, granted);
     }
 
-    async Task NotifyClaimedEntriesAsync(Player player, OpenRewardSession session, IReadOnlyList<RewardEntry> entries,
-        bool claimed = true)
+    async Task NotifyClaimedEntriesAsync(Player player, OpenRewardSession session, IReadOnlyList<RewardEntry> entries)
     {
         var (account, league) = VillageStore.ScopeOf(player);
         var byPage = new Dictionary<uint, List<uint>>();
@@ -630,9 +658,6 @@ public sealed class VillageRewardsService(IOperationsHost host)
             await Send(player, InstanceItems.InventoryChange(invId, rev, removedIds, [], NpcShops.Manager),
                 $"0x00bf village reward tab 0x{invId:x} removed {removedIds.Count} item(s)");
         }
-
-        if (claimed && session.SourceKind == SourceShipping && entries.Count > 0)
-            await KaruiShoresIntro.OnShippingRewardsClaimedAsync(player);
 
         bool slotEmpty = !HasAnyRewards(account, league, session.SourceKind, session.SlotIndex);
         if (slotEmpty)
