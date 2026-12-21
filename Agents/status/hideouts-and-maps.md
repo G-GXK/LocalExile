@@ -263,6 +263,8 @@ Part of [Status](../Status.md); what to build next in this area is in
   Labyrinth (`labyrinth_a11`) are implemented. Eldritch Altars broadcast live `AreaStats` (`0x019d`), Eldritch 28-map
   witnessing can advance on first influenced pack spawn (`0x01a3`), `Portals` (`0x008f`) carries all five header
   fields, and socketed voidstones emit `0x01a5` before `0x01a3` on entry (offline verified).
+  A completed Crucible's leftover return portals no longer re-advertise `AtlasMavenTemp`/`MavenPortalsOpen`; the
+  Maven tracker stays on the next objective after leaving instead of regressing to "Enter the Maven's Crucible".
   Eldritch Altars add packs, scale experience and settle boss rewards on the last kill.
   Altar combat downsides reach later-spawned and held-back monsters: random charge removal, covered in frost, hostile
   consecration and the boss hinder aura; the map-choice auras add their elements to physical damage at the attacker.
